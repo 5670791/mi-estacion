@@ -7,8 +7,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Mi Estación">
-<title>Mi Estación</title>
+<meta name="apple-mobile-web-app-title" content="ATIA Mi Estación">
+<title>ATIA Mi Estación</title>
 <meta name="claude:search" content="App móvil para el dueño de una estación de lavado: enlazarla con el programa de la estación, avisar de una avería con foto, voz y texto, ver qué técnico va y seguir el aviso paso a paso. Pantallas grandes y sencillas en azul y verde, como una app de mensajería. También facturas explicadas, recambio y químico, y estado de las máquinas.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#2f62ac">
@@ -152,7 +152,7 @@ const actual=()=>S.avisos.find(a=>a.estado!=='Reparado');
 
 function inicio(){
   const a=actual();
-  return `<header class="top"><h1>Mi Estación<br><span class="muted" style="font-weight:600">${real()?esc(nombreEst()):'Estación de ejemplo · Golden Wash'}</span></h1><button class="back" data-go="ajustes" aria-label="Ajustes y enlace">${ICO.gear}</button></header><main>
+  return `<header class="top"><h1>ATIA Mi Estación<br><span class="muted" style="font-weight:600">${real()?esc(nombreEst()):'Estación de ejemplo · Golden Wash'}</span></h1><button class="back" data-go="ajustes" aria-label="Ajustes y enlace">${ICO.gear}</button></header><main>
   ${real()?`<section class="hero"><small>Hoy</small><b>${equiposDe()?equiposDe().length+' equipos en tu estación':'Conectada con ATIA Connect'}</b><span>${a?'1 aviso en curso':'Sin avisos abiertos'}</span></section>`:`<section class="hero"><small>Hoy</small><b>${a?'5 de 6 máquinas en marcha':'6 de 6 máquinas en marcha'}</b><span>Gasto de este mes: 186,40 € · 2 reparaciones</span></section>`}
   ${S.errNube?`<p class="muted" style="color:var(--red)">Sin conexión con la nube: ${esc(S.errNube)}</p>`:''}
   ${a?`<button class="card opt" data-go="seguimiento" style="border-color:#f59e0b"><span class="ico" style="background:#f59e0b">${ICO.ok}</span><span style="display:flex;flex-direction:column;gap:2px;flex:1"><b>Aviso en curso · ${esc(a.maq||'Máquina')} · ${esc(a.prob||'Avería')}</b><span class="muted">${esc(a.pasos[a.pasos.length-1].t)}</span></span></button>`:''}
@@ -244,7 +244,7 @@ const pasoTxt=n=>`<p class="muted" style="margin:0;font-weight:700">Paso ${n} de
 function registro(){
   const c=S.cfg;
   if(S.paso==='bienvenida')return `<main style="min-height:100%;justify-content:center">
-    <section class="hero" style="padding:26px 20px"><small>Golden Wash · ATIA</small><b style="font-size:32px">Mi Estación</b><span>Avisa de una avería en 3 toques y sigue al técnico desde el móvil.</span></section>
+    <section class="hero" style="padding:26px 20px"><small>Golden Wash · ATIA</small><b style="font-size:32px">ATIA Mi Estación</b><span>Avisa de una avería en 3 toques y sigue al técnico desde el móvil.</span></section>
     <section class="card" style="display:flex;flex-direction:column;gap:10px"><b>Para empezar necesitas</b>
       <span class="row"><span class="sema" style="background:var(--blue)"></span>El ordenador de la estación con ATIA Connect abierto.</span>
       <span class="row"><span class="sema" style="background:var(--blue)"></span>Un minuto para enlazar este móvil.</span>
