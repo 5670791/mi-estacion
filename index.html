@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi Estación">
+<title>Mi Estación</title>
+<meta name="claude:search" content="App móvil para el dueño de una estación de lavado: enlazarla con el programa de la estación, avisar de una avería con foto, voz y texto, ver qué técnico va y seguir el aviso paso a paso. Pantallas grandes y sencillas en azul y verde, como una app de mensajería. También facturas explicadas, recambio y químico, y estado de las máquinas.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#2f62ac">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday · dueño de estación, con prisa, en la pista
+   IDEA un chat de mensajería: foto, voz y enviar; seguimiento como un pedido
+   PICTURE la tarjeta grande del aviso en curso y su línea de pasos
+   COLOUR blanco, tinta #0f1b2d, azul GW #2f62ac/#3390cf, verde enviar #16a34a, ámbar en curso
+   TYPE Inter 800 para títulos, Inter para texto
+   LAYOUT una columna de móvil (máx. 480 px) centrada; en ordenador, el móvil en el centro */
+:root{color-scheme:light dark;--bg:light-dark(#eef3f9,#0b1220);--card:light-dark(#ffffff,#131d30);--ink:light-dark(#0f1b2d,#e8eef8);--sub:light-dark(#475569,#a9b6c9);--line:light-dark(#e2e8f0,#26344d);--soft:light-dark(#f1f5f9,#1a2740);--blue:#2f62ac;--blue2:#3390cf;--bluebg:light-dark(#e7effa,#1b2f52);--green:#16a34a;--greenbg:light-dark(#effaf3,#11301f);--greenink:light-dark(#166534,#86efac);--amber:#b45309;--red:#b91c1c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif}
+.phone{max-width:480px;margin:0 auto;min-height:100%;background:var(--card);display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px)}
+header.top{position:sticky;top:0;z-index:5;background:var(--card);display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
+header.top h1{margin:0;font-size:21px;font-weight:800;flex:1;line-height:1.15}
+.back{width:44px;height:44px;border-radius:12px;border:0;background:var(--soft);display:grid;place-items:center;color:var(--ink);cursor:pointer}
+main{padding:14px 16px 24px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px}
+.hero{background:linear-gradient(160deg,var(--blue),var(--blue2));color:#fff;border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.hero small{color:#dbe8fb;font-size:13px;font-weight:600}
+.hero b{font-size:26px;line-height:1.1}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.big{border:0;border-radius:20px;padding:16px 14px;min-height:118px;text-align:left;font:800 17px/1.2 Inter,sans-serif;color:#fff;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer}
+.big span{font-weight:500;font-size:13px;opacity:.92}
+.btn{border:0;border-radius:32px;height:60px;font:800 18px Inter,sans-serif;color:#fff;background:var(--green);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;width:100%}
+.btn[disabled]{background:#94a3b8;cursor:not-allowed}
+.ghost{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;height:44px;padding:0 14px;font:600 14px Inter,sans-serif;cursor:pointer}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.chip{height:46px;border-radius:12px;border:2px solid var(--line);background:var(--soft);font:600 13px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{border:3px solid var(--blue);background:var(--bluebg);font-weight:800}
+.lbl{margin:0 0 6px;font-size:13px;font-weight:800;color:var(--blue)}
+.wa{background:var(--greenbg);border:2px solid var(--green);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.wa p{margin:0;font-weight:800;color:var(--greenink)}
+.round{width:62px;height:62px;border-radius:50%;border:0;background:var(--card);display:grid;place-items:center;box-shadow:0 2px 8px #0f2a5c26;cursor:pointer;color:var(--ink);flex:none}
+.round.rec{background:#fee2e2;color:var(--red);animation:pulso 1s infinite}
+@keyframes pulso{50%{transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){.round.rec{animation:none}}
+.thumb{width:92px;height:92px;border-radius:14px;background:var(--soft);object-fit:cover;flex:none;display:grid;place-items:center;font-size:12px;color:var(--sub);text-align:center}
+textarea{width:100%;min-height:84px;border:2px solid var(--line);border-radius:12px;padding:10px;font:500 16px Inter,sans-serif;color:var(--ink);background:var(--card);resize:vertical}
+textarea.falta{border-color:var(--red)}
+.eva{background:light-dark(#fff7e6,#2b2110);border:2px solid #f59e0b;border-radius:14px;padding:12px;display:flex;gap:10px;font-size:14px;color:light-dark(#78350f,#fcd34d)}
+.evadot{width:32px;height:32px;border-radius:50%;background:#0f2a5c;color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;flex:none}
+.lang{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lang button{border:0;padding:8px 10px;font:700 13px Inter,sans-serif;background:var(--card);color:var(--sub);cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--blue);color:#fff}
+.opt{display:flex;align-items:center;gap:12px;text-align:left;padding:14px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:Inter,sans-serif;cursor:pointer;width:100%}
+.opt[aria-pressed=true]{border:3px solid var(--blue);background:var(--bluebg)}
+.ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
+ol.steps{list-style:none;margin:0;padding:0}
+ol.steps li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;padding-bottom:14px;align-items:start}
+.dot{width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center}
+.dot.ok{background:var(--green)}.dot.now{background:#f59e0b;border:4px solid #fde7c7}.dot.pass{background:var(--blue)}
+.t{font-size:13px;color:var(--sub);white-space:nowrap}
+.muted{color:var(--sub);font-size:13px}
+.demo{font-size:12px;color:var(--sub);text-align:center}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px}
+.sema{width:14px;height:14px;border-radius:50%;flex:none}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#0f1b2d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;z-index:20}
+</style>
+</head>
+<body>
+
+
+<div class="phone" id="app" aria-live="polite"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const MAQ=['Puente','Box 1','Box 2','Box 3','Aspirador','Sacudidor'];
+const PROB={'No arranca':'¿Se enciende la pantalla? ¿Sale algún código o mensaje?','No cobra':'¿Monedas, tarjeta o fichas? ¿Se traga el dinero o lo devuelve?','Sin presión':'¿En qué pistola o programa? ¿Desde cuándo? ¿Sale algún código?','Pierde agua':'¿Por dónde sale el agua? ¿Gotea o sale mucha?','Hace ruido':'¿Qué parte suena? ¿Siempre o solo al arrancar?','Otro':'Cuéntanos qué pasa con todo el detalle que puedas.'};
+const CONSEJO={'Sin presión':'Mira que la llave de agua esté abierta y el filtro limpio. Si sigue igual, envíalo.','No cobra':'Prueba a apagar y encender el monedero desde el cuadro. Si sigue igual, envíalo.','No arranca':'Comprueba que no haya saltado el diferencial del cuadro. Si sigue igual, envíalo.'};
+const TEC=['Técnico 1','Técnico 2'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hora=d=>new Date(d).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+const ICO={back:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',cam:'<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',mic:'<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>',send:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z"/></svg>',ok:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',swap:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" aria-hidden="true"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg>',pc:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',tab:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0f2a5c" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></svg>',gear:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',qr:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4"/></svg>',check:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>'};
+
+let S={cfg:{enlazado:false,codigo:'',nombre:'',tel:'',cargo:'Dueño',acepta:false},paso:'bienvenida',vista:'inicio',lang:'es',maq:'',prob:'',texto:'',foto:'',audio:false,grabando:false,destino:'panel',avisos:[],faltaTexto:false};
+try{const g=JSON.parse(localStorage.getItem('miestacion.avisos')||'[]');if(Array.isArray(g))S.avisos=g}catch(e){}
+try{const c=JSON.parse(localStorage.getItem('miestacion.cfg')||'null');if(c&&typeof c==='object')S.cfg={...S.cfg,...c}}catch(e){}
+// 14/12/2026 · Enlace por QR: el QR de ATIA Connect abre esta app con #enlace=<datos en base64url>
+// (dirección y clave de la nube de clientes + código de la estación). El # no se envía a ningún servidor.
+(()=>{try{const m=location.hash.match(/^#enlace=([A-Za-z0-9_-]+)/);if(!m)return;
+  const b=m[1].replace(/-/g,'+').replace(/_/g,'/');const j=JSON.parse(decodeURIComponent(escape(atob(b+'==='.slice((b.length+3)%4)))));
+  if(j&&j.atia==='mi1'&&j.c){S.cfg.codigo=j.c;S.cfg.nubeUrl=j.u||'';S.cfg.nubeClave=j.k||'';S.cfg.porQR=true;S.paso='datos'}
+  history.replaceState(null,'',location.pathname+location.search)}catch(e){}})();
+let instalar=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalar=e;if(S.cfg.enlazado||S.paso==='listo')pintar()});
+const esIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const instalada=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+function bloqueInstalar(){
+  if(instalada())return '<section class="wa" style="flex-direction:row;align-items:center"><span class="ico" style="background:var(--green)">'+ICO.check+'</span><b style="color:var(--greenink)">App instalada en tu pantalla de inicio</b></section>';
+  if(instalar)return '<button class="btn" id="instalar" style="background:var(--blue)">Instalar en la pantalla de inicio</button>';
+  if(esIOS)return '<section class="card" style="display:flex;flex-direction:column;gap:6px"><b>Pon el icono en tu pantalla de inicio</b><span class="muted">1. Pulsa el botón Compartir de Safari (el cuadrado con la flecha hacia arriba).</span><span class="muted">2. Elige «Añadir a pantalla de inicio».</span><span class="muted">3. Pulsa «Añadir». Saldrá el icono de Mi Estación.</span></section>';
+  return '<section class="card" style="display:flex;flex-direction:column;gap:6px"><b>Pon el icono en tu pantalla de inicio</b><span class="muted">En el menú ⋮ del navegador elige «Instalar aplicación» o «Añadir a pantalla de inicio».</span></section>';
+}
+const guardarCfg=()=>{try{localStorage.setItem('miestacion.cfg',JSON.stringify(S.cfg))}catch(e){}};
+const guardar=()=>{try{localStorage.setItem('miestacion.avisos',JSON.stringify(S.avisos.map(a=>({...a,foto:''}))))}catch(e){}};
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)};
+const ir=v=>{S.vista=v;pintar();window.scrollTo(0,0)};
+const cab=(t,atras='inicio',extra='')=>`<header class="top"><button class="back" data-go="${atras}" aria-label="Volver">${ICO.back}</button><h1>${t}</h1>${extra}</header>`;
+const actual=()=>S.avisos.find(a=>a.estado!=='Reparado');
+
+function inicio(){
+  const a=actual();
+  return `<header class="top"><h1>Mi Estación<br><span class="muted" style="font-weight:600">Estación de ejemplo · Golden Wash</span></h1><button class="back" data-go="ajustes" aria-label="Ajustes y enlace">${ICO.gear}</button></header><main>
+  <section class="hero"><small>Hoy</small><b>${a?'5 de 6 máquinas en marcha':'6 de 6 máquinas en marcha'}</b><span>Gasto de este mes: 186,40 € · 2 reparaciones</span></section>
+  ${a?`<button class="card opt" data-go="seguimiento" style="border-color:#f59e0b"><span class="ico" style="background:#f59e0b">${ICO.ok}</span><span style="display:flex;flex-direction:column;gap:2px;flex:1"><b>Aviso en curso · ${esc(a.maq||'Máquina')} · ${esc(a.prob||'Avería')}</b><span class="muted">${esc(a.pasos[a.pasos.length-1].t)}</span></span></button>`:''}
+  <div class="grid2">
+    <button class="big" style="background:#b91c1c" data-go="averia">Tengo una avería<span>Foto, voz y enviar</span></button>
+    <button class="big" style="background:var(--blue)" data-go="facturas">Mis facturas<span>Explicadas en claro</span></button>
+    <button class="big" style="background:#0f766e" data-go="tienda">Recambio y químico<span>Pedir con un toque</span></button>
+    <button class="big" style="background:#475569" data-go="maquinas">Mis máquinas<span>Cómo están hoy</span></button>
+  </div>
+  <button class="ghost" id="evaq" style="height:52px;border-radius:16px;display:flex;align-items:center;gap:10px"><span class="evadot">EVA</span>Pregunta a EVA</button>
+  <p class="demo">Demostración con datos de ejemplo.</p></main>`;
+}
+
+function averia(){
+  const guia=PROB[S.prob]||'¿Qué máquina, qué hace y desde cuándo? ¿Sale algún código?';
+  return cab('Tengo una avería','inicio',`<div class="lang" role="group" aria-label="Idioma"><button data-lang="es" aria-pressed="${S.lang==='es'}">ES</button><button data-lang="ca" aria-pressed="${S.lang==='ca'}">CA</button></div>`)+`<main>
+  <section class="wa"><p>Avisa como por WhatsApp: foto, voz y enviar</p>
+    <div class="row">${S.foto?`<img class="thumb" src="${S.foto}" alt="Foto de la avería">`:`<span class="thumb">Sin foto</span>`}
+      <span style="flex:1" class="muted">${S.audio?`<b style="color:var(--greenink)">Audio 0:12 (${S.lang==='ca'?'catalán':'castellano'})</b><br>EVA lo ha pasado a texto abajo.`:S.grabando?'<b style="color:var(--red)">Grabando… pulsa otra vez para terminar</b>':'Haz una foto de la máquina y, si quieres, explícalo hablando.'}</span></div>
+    <div class="row"><label class="round" aria-label="Hacer foto">${ICO.cam}<input type="file" accept="image/*" capture="environment" id="foto" hidden></label>
+      <button class="round ${S.grabando?'rec':''}" id="mic" aria-label="${S.grabando?'Terminar grabación':'Grabar audio'}">${ICO.mic}</button>
+      <button class="btn" id="aEnviar" style="flex:1">Enviar ${ICO.send}</button></div>
+  </section>
+  <div><p class="lbl">¿Qué máquina?</p><div class="chips">${MAQ.map(m=>`<button class="chip" data-maq="${m}" aria-pressed="${S.maq===m}">${m}</button>`).join('')}</div></div>
+  <div><p class="lbl">¿Qué le pasa?</p><div class="chips">${Object.keys(PROB).map(p=>`<button class="chip" data-prob="${p}" aria-pressed="${S.prob===p}">${p}</button>`).join('')}</div></div>
+  <section class="card" style="border-color:var(--blue);display:flex;flex-direction:column;gap:8px">
+    <label for="texto" style="font-weight:800;color:light-dark(#0f2a5c,#cfe0fa)">Explica la avería <span style="color:var(--red)">· obligatorio</span></label>
+    <span class="muted">${esc(guia)}</span>
+    <textarea id="texto" class="${S.faltaTexto?'falta':''}" placeholder="Escribe aquí o graba un audio">${esc(S.texto)}</textarea>
+    ${S.faltaTexto?'<span style="color:var(--red);font-size:13px;font-weight:700">Falta la explicación: sin ella el técnico no sabe qué llevar.</span>':'<span class="muted" style="color:var(--greenink)">El audio cuenta: EVA lo escribe aquí y lo puedes corregir.</span>'}
+  </section>
+  ${CONSEJO[S.prob]?`<section class="eva"><span class="evadot">EVA</span><span><b>Antes de enviar:</b> ${CONSEJO[S.prob]}</span></section>`:''}
+  </main>`;
+}
+
+function enviar(){
+  return cab('Enviar aviso','averia')+`<main>
+  <section class="card row" style="align-items:flex-start">${S.foto?`<img class="thumb" style="width:72px;height:72px" src="${S.foto}" alt="">`:`<span class="thumb" style="width:72px;height:72px">Sin foto</span>`}
+    <span style="display:flex;flex-direction:column;gap:4px"><b>${esc(S.maq||'Máquina sin elegir')} · ${esc(S.prob||'Problema sin elegir')}</b><span style="font-size:14px">${esc(S.texto)}</span>${S.audio?'<span class="muted">Con audio 0:12</span>':''}</span></section>
+  <section class="wa" style="flex-direction:row;align-items:center"><span class="ico" style="background:var(--green)">${ICO.check}</span><span><b style="color:var(--greenink)">ATIA Connect de tu estación · automático</b><br><span class="muted" style="color:var(--greenink)">Se registra solo en el programa del ordenador, con el mismo número.</span></span></section>
+  <p class="lbl" style="margin:4px 0 0;font-size:15px">Además, avisar a:</p>
+  <button class="opt" data-dest="panel" aria-pressed="${S.destino==='panel'}"><span class="ico" style="background:var(--blue)">${ICO.pc}</span><span style="flex:1"><b>Panel ATIA · Golden Wash</b><br><span class="muted">Golden Wash asigna el técnico y lo sigues aquí.</span></span></button>
+  <button class="opt" data-dest="tablet" aria-pressed="${S.destino==='tablet'}"><span class="ico" style="background:var(--soft)">${ICO.tab}</span><span style="flex:1"><b>Técnicos de mi zona · tablet</b><br><span class="muted">Les llega a los dos a la vez; el primero que lo coge es el que va.</span></span></button>
+  <button class="btn" id="confirmar" style="margin-top:8px">Confirmar y enviar ${ICO.send}</button>
+  <p class="demo">Recibirás el número de aviso y cada cambio de estado aquí.</p></main>`;
+}
+
+function seguimiento(){
+  const a=actual()||S.avisos[0];
+  if(!a)return cab('Seguimiento')+`<main><p class="muted">No tienes avisos abiertos.</p><button class="btn" data-go="averia">Tengo una avería</button></main>`;
+  const ult=a.pasos[a.pasos.length-1];
+  const tec=a.tecnico;
+  const futuros=['En camino','Reparado'].filter(f=>!a.pasos.some(p=>p.k===f));
+  return cab(`${esc(a.maq||'Avería')} · ${esc((a.prob||'').toLowerCase())}`)+`<main>
+  <p class="muted" style="margin:0">Aviso ${esc(a.num)} · enviado a las ${hora(a.creado)}</p>
+  <section class="hero" style="background:${a.estado==='Reparado'?'var(--green)':'#b45309'}"><small style="color:#fde7c7">Ahora mismo</small><b>${esc(ult.titulo||ult.t)}</b>${a.llegada?`<span>Llega sobre las <b style="font-size:16px">${a.llegada}</b></span>`:''}</section>
+  <section class="card"><ol class="steps">${a.pasos.map(p=>`<li><span class="dot ${p.k==='Pasa'?'pass':'ok'}">${p.k==='Pasa'?ICO.swap:ICO.ok}</span><span><b style="font-weight:600">${esc(p.t)}</b>${p.d?`<br><span class="muted">${esc(p.d)}</span>`:''}</span><span class="t">${hora(p.h)}</span></li>`).join('')}${futuros.map(f=>`<li><span class="dot"></span><span class="muted" style="font-size:15px">${f}</span><span></span></li>`).join('')}</ol></section>
+  ${tec?`<section class="card row"><span class="ico" style="border-radius:50%;background:var(--bluebg);color:var(--blue);font-weight:800">${tec==='Técnico 1'?'T1':'T2'}</span><span style="flex:1"><b>${tec} · va a tu estación</b><br><span class="muted">Servicio técnico Golden Wash</span></span></section>`:''}
+  <section class="card" style="border-style:dashed;display:flex;flex-direction:column;gap:8px"><b style="font-size:14px">Modo demostración · lo que harían los técnicos</b><div style="display:flex;flex-wrap:wrap;gap:8px">${botonesDemo(a)}</div></section>
+  <p class="demo">Te avisamos en cada paso. No hace falta llamar para saber cómo va.</p></main>`;
+}
+function botonesDemo(a){
+  const b=[];
+  if(!a.tecnico)b.push(['coger','Técnico 1 lo coge']);
+  if(a.tecnico==='Técnico 1'&&!a.pasado)b.push(['pasar','Lo pasa a su compañero']);
+  if(a.tecnico&&!a.pasos.some(p=>p.k==='En camino'))b.push(['camino','Sale hacia la estación']);
+  if(a.pasos.some(p=>p.k==='En camino')&&a.estado!=='Reparado')b.push(['reparado','Reparado']);
+  return b.length?b.map(([k,t])=>`<button class="ghost" data-demo="${k}">${t}</button>`).join(''):'<span class="muted">Aviso terminado.</span>';
+}
+
+function facturas(){
+  const f=[['Box 2 · sin presión','Cambio de la junta de la bomba',45,30,38.4,'normal'],['Puente · no arranca','Revisión del variador y rearme',90,30,0,'normal'],['Aspirador · no cobra','Monedero nuevo',45,30,142,'revisar']];
+  return cab('Mis facturas')+`<main>${f.map(([t,d,mo,de,ma,v])=>{const tot=mo+de+ma;return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="row"><b style="flex:1">${t}</b><b style="white-space:nowrap">${tot.toFixed(2).replace('.',',')} €</b></div><span class="muted">${d}</span><div class="bar" aria-hidden="true"><span style="width:${mo/tot*100}%;background:var(--blue)"></span><span style="width:${de/tot*100}%;background:var(--blue2)"></span><span style="width:${ma/tot*100}%;background:#f59e0b"></span></div><span class="muted">Mano de obra ${mo} € · Desplazamiento ${de} € · Material ${String(ma).replace('.',',')} €</span><span style="font-size:13px;font-weight:700;color:${v==='normal'?'var(--greenink)':'var(--amber)'}">${v==='normal'?'✓ Precio normal para esta reparación':'Revisar: el material está por encima de lo habitual'}</span></section>`}).join('')}<p class="demo">Importes de ejemplo.</p></main>`;
+}
+function tienda(){
+  return cab('Recambio y químico')+`<main><section class="card"><b>Químico</b><div class="row" style="margin-top:8px"><span style="flex:1">Champú espuma · quedan <b>6 días</b></span><button class="ghost" data-pedir="Champú espuma">Reponer</button></div><div class="row" style="margin-top:8px"><span style="flex:1">Cera abrillantadora · quedan <b>19 días</b></span><button class="ghost" data-pedir="Cera abrillantadora">Reponer</button></div></section>
+  <section class="card"><b>Piezas de tus máquinas</b>${['Pistola de alta presión','Junta de bomba','Cepillo de espuma'].map(p=>`<div class="row" style="margin-top:8px"><span style="flex:1">${p}</span><button class="ghost" data-pedir="${p}">Pedir</button></div>`).join('')}<p class="muted">Precios según tarifa Golden Wash.</p></section><p class="demo">Datos de ejemplo.</p></main>`;
+}
+function maquinas(){
+  const a=actual();
+  const m=[['Puente','#16a34a','Funciona · 1.240 lavados este mes'],['Box 1','#16a34a','Funciona · 610 lavados'],['Box 2',a?'#b91c1c':'#16a34a',a?'Parada · aviso en curso':'Funciona · 540 lavados'],['Box 3','#f59e0b','Toca preventivo esta semana'],['Aspirador','#16a34a','Funciona'],['Sacudidor','#16a34a','Funciona']];
+  return cab('Mis máquinas')+`<main>${m.map(([n,c,t])=>`<section class="card row"><span class="sema" style="background:${c}"></span><span style="flex:1"><b>${n}</b><br><span class="muted">${t}</span></span></section>`).join('')}<p class="demo">Datos de ejemplo.</p></main>`;
+}
+
+
+const pasoTxt=n=>`<p class="muted" style="margin:0;font-weight:700">Paso ${n} de 3</p>`;
+function registro(){
+  const c=S.cfg;
+  if(S.paso==='bienvenida')return `<main style="min-height:100%;justify-content:center">
+    <section class="hero" style="padding:26px 20px"><small>Golden Wash · ATIA</small><b style="font-size:32px">Mi Estación</b><span>Avisa de una avería en 3 toques y sigue al técnico desde el móvil.</span></section>
+    <section class="card" style="display:flex;flex-direction:column;gap:10px"><b>Para empezar necesitas</b>
+      <span class="row"><span class="sema" style="background:var(--blue)"></span>El ordenador de la estación con ATIA Connect abierto.</span>
+      <span class="row"><span class="sema" style="background:var(--blue)"></span>Un minuto para enlazar este móvil.</span>
+      <span class="muted">Lo más fácil: apunta con la cámara del móvil al QR de ATIA Connect y la app se abre ya enlazada.</span></section>
+    <button class="btn" data-paso="enlazar" style="background:var(--blue)">Empezar</button>
+    <p class="demo">Demostración: el enlace se simula.</p></main>`;
+  if(S.paso==='enlazar')return `<header class="top"><button class="back" data-paso="bienvenida" aria-label="Volver">${ICO.back}</button><h1>Enlazar con tu estación</h1></header><main>${pasoTxt(1)}
+    <section class="card" style="display:flex;flex-direction:column;gap:8px"><b>En el ordenador de la estación</b><span class="muted">Abre ATIA Connect y pulsa la nube ☁ de arriba. Saldrá el código de enlace de tu estación.</span></section>
+    <button class="btn" id="escanear" style="background:var(--blue)">${ICO.qr} Escanear el QR</button>
+    <label for="codigo" class="lbl" style="margin:6px 0 0">O pega el código de enlace</label>
+    <input id="codigo" value="${esc(c.codigo)}" placeholder="ATIA-…" autocomplete="off" style="height:52px;border:2px solid var(--line);border-radius:12px;padding:0 12px;font:500 16px Inter,sans-serif;color:var(--ink);background:var(--card)">
+    ${c.codigo.length>=10?`<section class="wa" style="flex-direction:row;align-items:center"><span class="ico" style="background:var(--green)">${ICO.check}</span><span><b style="color:var(--greenink)">Estación encontrada</b><br><span class="muted" style="color:var(--greenink)">Estación de ejemplo · 6 máquinas · Golden Wash</span></span></section>`:''}
+    <button class="btn" data-paso="datos" ${c.codigo.length>=10?'':'disabled'}>Continuar</button></main>`;
+  if(S.paso==='datos'){const ok=c.nombre.trim().length>1&&c.tel.replace(/\D/g,'').length>=9&&c.acepta;
+    return `<header class="top"><button class="back" data-paso="enlazar" aria-label="Volver">${ICO.back}</button><h1>Tus datos</h1></header><main>${pasoTxt(2)}
+    ${c.porQR?`<section class="wa" style="flex-direction:row;align-items:center;padding:10px 12px"><span class="ico" style="background:var(--green);width:36px;height:36px">${ICO.check}</span><span><b style="color:var(--greenink)">Estación enlazada con el QR</b><br><span class="muted" style="color:var(--greenink)">Solo faltan tus datos.</span></span></section>`:''}
+    <label class="lbl" for="nombre">Nombre</label><input id="nombre" value="${esc(c.nombre)}" autocomplete="name" style="height:52px;border:2px solid var(--line);border-radius:12px;padding:0 12px;font:500 16px Inter,sans-serif;color:var(--ink);background:var(--card);margin-top:-8px">
+    <label class="lbl" for="tel">Teléfono (para que el técnico te llame)</label><input id="tel" type="tel" value="${esc(c.tel)}" autocomplete="tel" style="height:52px;border:2px solid var(--line);border-radius:12px;padding:0 12px;font:500 16px Inter,sans-serif;color:var(--ink);background:var(--card);margin-top:-8px">
+    <p class="lbl" style="margin-bottom:-6px">Eres</p><div class="chips" style="grid-template-columns:repeat(2,minmax(0,1fr))">${['Dueño','Encargado'].map(x=>`<button class="chip" data-cargo="${x}" aria-pressed="${c.cargo===x}">${x}</button>`).join('')}</div>
+    <p class="lbl" style="margin-bottom:-6px">Idioma de la app</p><div class="chips" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="chip" data-lang="es" aria-pressed="${S.lang==='es'}">Castellano</button><button class="chip" data-lang="ca" aria-pressed="${S.lang==='ca'}">Català</button></div>
+    <label class="row card" style="cursor:pointer"><input type="checkbox" id="acepta" ${c.acepta?'checked':''} style="width:24px;height:24px;flex:none"><span style="font-size:14px">Acepto las condiciones de uso y la política de privacidad de Golden Wash.</span></label>
+    <button class="btn" data-paso="listo" ${ok?'':'disabled'}>Continuar</button></main>`;}
+  return `<main>${pasoTxt(3)}
+    <section class="hero" style="background:var(--green)"><small style="color:#dcfce7">Listo</small><b>Móvil enlazado</b><span>Hola, ${esc(c.nombre.split(' ')[0]||'')}. Ya puedes avisar de averías.</span></section>
+    <section class="card" style="display:flex;flex-direction:column;gap:8px"><b>Hemos recibido de tu estación</b>${MAQ.map(m=>`<span class="row"><span class="sema" style="background:var(--green)"></span>${m}</span>`).join('')}</section>
+    <section class="card" style="display:flex;flex-direction:column;gap:6px"><b>Así irán tus avisos</b><span class="muted">1. A tu ATIA Connect del ordenador, siempre.</span><span class="muted">2. A los técnicos de tu zona por tablet, o al Panel ATIA de Golden Wash.</span></section>
+    ${bloqueInstalar()}
+    <button class="btn" id="entrar" style="background:var(--green)">Entrar</button></main>`;
+}
+function ajustes(){const c=S.cfg;
+  return cab('Ajustes')+`<main><section class="card" style="display:flex;flex-direction:column;gap:6px"><b>${esc(c.nombre)} · ${esc(c.cargo)}</b><span class="muted">${esc(c.tel)}</span><span class="muted">Idioma: ${S.lang==='ca'?'Català':'Castellano'}</span></section>
+  <section class="wa" style="flex-direction:row;align-items:center"><span class="ico" style="background:var(--green)">${ICO.check}</span><span><b style="color:var(--greenink)">Enlazado con ATIA Connect</b><br><span class="muted" style="color:var(--greenink)">Estación de ejemplo · código …${esc(c.codigo.slice(-4))}</span></span></section>
+  ${bloqueInstalar()}
+  <button class="ghost" id="desenlazar" style="height:52px;color:var(--red);border-color:var(--red)">Desenlazar este móvil</button><p class="demo">Al desenlazar se vuelve a la pantalla de registro.</p></main>`;}
+
+function pintar(){
+  if(!S.cfg.enlazado){document.getElementById('app').innerHTML=registro();return}
+  const v={inicio,ajustes,averia,enviar,seguimiento,facturas,tienda,maquinas}[S.vista]||inicio;
+  document.getElementById('app').innerHTML=v();
+}
+
+function nuevoAviso(){
+  const n=new Date(),num='MI-'+n.getFullYear()+String(n.getMonth()+1).padStart(2,'0')+String(n.getDate()).padStart(2,'0')+'-'+String(S.avisos.length+1).padStart(3,'0');
+  const pasos=[{k:'Enviado',t:'Aviso enviado',d:'Registrado también en tu ATIA Connect del ordenador',h:Date.now(),titulo:'Aviso enviado'},
+    {k:'Recibido',t:S.destino==='tablet'?'Recibido por los técnicos':'Recibido en el Panel ATIA',d:S.destino==='tablet'?'Ha llegado a las tablets de los técnicos de tu zona':'Golden Wash está asignando el técnico',h:Date.now()+1000,titulo:'Esperando a que un técnico lo coja'}];
+  S.avisos.unshift({num,maq:S.maq,prob:S.prob,texto:S.texto,idioma:S.lang,audio:S.audio,destino:S.destino,creado:Date.now(),estado:'Abierto',pasos,tecnico:'',pasado:false,llegada:''});
+  guardar();Object.assign(S,{maq:'',prob:'',texto:'',foto:'',audio:false,faltaTexto:false});
+}
+function demo(k){
+  const a=actual();if(!a)return;const h=Date.now();
+  if(k==='coger'){a.tecnico='Técnico 1';a.pasos.push({k:'Coge',t:'Lo coge Técnico 1',d:'Lleva la reparación preparada por EVA',h,titulo:'Técnico 1 irá a tu estación'})}
+  if(k==='pasar'){a.tecnico='Técnico 2';a.pasado=true;a.pasos.push({k:'Pasa',t:'Pasa a Técnico 2',d:'Técnico 1 no llegaba a tiempo y se lo ha pasado a su compañero',h,titulo:'Ahora irá Técnico 2'})}
+  if(k==='camino'){const l=new Date(h+25*60000);a.llegada=hora(l);a.pasos.push({k:'En camino',t:'En camino',d:a.tecnico+' sale hacia tu estación',h,titulo:a.tecnico+' está en camino'})}
+  if(k==='reparado'){a.estado='Reparado';a.llegada='';a.pasos.push({k:'Reparado',t:'Reparado',d:'La factura la revisa EVA antes de llegarte',h,titulo:'Máquina reparada'})}
+  guardar();pintar();
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,[data-go]');if(!t)return;
+  if(t.dataset.go){ir(t.dataset.go);return}
+  if(t.dataset.paso){if(t.disabled)return;S.paso=t.dataset.paso;pintar();window.scrollTo(0,0);return}
+  if(t.dataset.cargo){S.cfg.cargo=t.dataset.cargo;pintar();return}
+  if(t.id==='escanear'){S.cfg.codigo='ATIA-demo'+Math.random().toString(36).slice(2,12);toast('QR leído (demostración)');pintar();return}
+  if(t.id==='instalar'&&instalar){instalar.prompt();instalar.userChoice.finally(()=>{instalar=null;pintar()});return}
+  if(t.id==='entrar'){S.cfg.enlazado=true;guardarCfg();S.vista='inicio';pintar();return}
+  if(t.id==='desenlazar'){S.cfg={enlazado:false,codigo:'',nombre:'',tel:'',cargo:'Dueño',acepta:false};S.paso='bienvenida';guardarCfg();pintar();return}
+  if(t.dataset.lang){S.lang=t.dataset.lang;pintar();return}
+  if(t.dataset.maq){S.maq=S.maq===t.dataset.maq?'':t.dataset.maq;pintar();return}
+  if(t.dataset.prob){S.prob=S.prob===t.dataset.prob?'':t.dataset.prob;pintar();return}
+  if(t.dataset.dest){S.destino=t.dataset.dest;pintar();return}
+  if(t.dataset.demo){demo(t.dataset.demo);return}
+  if(t.dataset.pedir){toast(t.dataset.pedir+': pedido de ejemplo apuntado');return}
+  if(t.id==='evaq'){toast('EVA responderá aquí en la versión conectada');return}
+  if(t.id==='mic'){
+    if(!S.grabando){S.grabando=true;pintar();return}
+    S.grabando=false;S.audio=true;
+    if(!S.texto.trim())S.texto=S.lang==='ca'?'Es box 2 no té força, surt s\'aigua fluixa per ses dues pistoles des d\'aquest matí. → Al técnico: el box 2 no tiene fuerza, sale el agua floja por las dos pistolas desde esta mañana.':'El box 2 no tiene fuerza, sale el agua floja por las dos pistolas desde esta mañana. No sale ningún código.';
+    if(!S.maq)S.maq='Box 2';if(!S.prob)S.prob='Sin presión';pintar();return}
+  if(t.id==='aEnviar'){if(S.texto.trim().length<10){S.faltaTexto=true;pintar();document.getElementById('texto').focus();return}ir('enviar');return}
+  if(t.id==='confirmar'){nuevoAviso();ir('seguimiento');toast('Aviso enviado');return}
+});
+document.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='codigo'||id==='nombre'||id==='tel'){S.cfg[id]=e.target.value.trim()==='' ? '' : e.target.value;const pos=e.target.selectionStart;if(id==='codigo'||(S.paso==='datos')){pintar();const el=document.getElementById(id);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(_){}}}return}if(e.target.id==='texto'){S.texto=e.target.value;if(S.faltaTexto&&S.texto.trim().length>=10){S.faltaTexto=false;e.target.classList.remove('falta')}}});
+document.addEventListener('change',e=>{
+  if(e.target.id==='acepta'){S.cfg.acepta=e.target.checked;pintar();return}
+  if(e.target.id!=='foto'||!e.target.files[0])return;
+  const r=new FileReader();r.onload=()=>{S.foto=r.result;pintar()};r.readAsDataURL(e.target.files[0]);
+});
+pintar();
+}
+</script>
+
+<script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>

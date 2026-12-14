@@ -1,0 +1,16 @@
+{
+  "name": "Mi Estación · Golden Wash",
+  "short_name": "Mi Estación",
+  "description": "Avisa de una avería en 3 toques y sigue al técnico desde el móvil.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2f62ac",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
