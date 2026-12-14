@@ -98,8 +98,42 @@ try{const c=JSON.parse(localStorage.getItem('miestacion.cfg')||'null');if(c&&typ
 // (dirección y clave de la nube de clientes + código de la estación). El # no se envía a ningún servidor.
 (()=>{try{const m=location.hash.match(/^#enlace=([A-Za-z0-9_-]+)/);if(!m)return;
   const b=m[1].replace(/-/g,'+').replace(/_/g,'/');const j=JSON.parse(decodeURIComponent(escape(atob(b+'==='.slice((b.length+3)%4)))));
-  if(j&&j.atia==='mi1'&&j.c){S.cfg.codigo=j.c;S.cfg.nubeUrl=j.u||'';S.cfg.nubeClave=j.k||'';S.cfg.porQR=true;S.paso='datos'}
+  if(j&&j.atia==='mi1'&&j.c){S.cfg.codigo=j.c;S.cfg.nubeUrl=j.u||'';S.cfg.nubeClave=j.k||'';S.cfg.porQR=true;S.cfg.enlazado=false;S.cfg.est=null;S.paso='datos';S.avisos=[];guardar()}
   history.replaceState(null,'',location.pathname+location.search)}catch(e){}})();
+// ── 14/12/2026 · NUBE DE CLIENTES (ATIA-clientes): versión real ─────────────────────────────
+const real=()=>!!(S.cfg.nubeUrl&&S.cfg.nubeClave&&S.cfg.codigo&&S.cfg.nubeUrl.startsWith('https://'));
+async function api(metodo,ruta,cuerpo,prefer){
+  const r=await fetch(S.cfg.nubeUrl.replace(/\/$/,'')+ruta,{method:metodo,headers:{apikey:S.cfg.nubeClave,Authorization:'Bearer '+S.cfg.nubeClave,'Content-Type':'application/json','x-atia-cliente':S.cfg.codigo,...(prefer?{Prefer:prefer}:{})},body:cuerpo?JSON.stringify(cuerpo):undefined});
+  if(!r.ok)throw new Error('Nube '+r.status+' '+(await r.text()).slice(0,140));
+  const t=await r.text();return t?JSON.parse(t):null}
+async function cargarEstacion(){
+  if(!real())return;
+  try{const d=await api('GET','/rest/v1/estacion_cliente?select=cliente,estaciones,equipos');
+    if(d&&d[0]){S.cfg.est=d[0];if(!S.estSel&&d[0].estaciones&&d[0].estaciones.length)S.estSel=d[0].estaciones[0];guardarCfg();pintar()}
+    else{S.cfg.est=S.cfg.est||null;S.sinEst=true;pintar()}}catch(e){S.errNube=String(e.message||e);pintar()}}
+const est=()=>S.cfg.est||null;
+const nombreEst=()=>est()?.cliente||(est()?.estaciones||[])[0]||'Tu estación';
+const equiposDe=()=>{const e=est();if(!e)return null;const l=(e.equipos||[]).filter(q=>!S.estSel||!q.estacion||q.estacion===S.estSel);return l};
+const etiquetaEq=q=>(q.nombre||'Equipo')+(q.modelo?' · '+q.modelo:'');
+const fechaATIA=d=>{const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())};
+async function enviarNube(a){
+  const d=new Date(a.creado);
+  const fila={id:a.id,cliente_token:S.cfg.codigo,origen:'movil',fecha:fechaATIA(d),estacion:a.estacion||'',equipo:a.equipo||a.maq||'',modelo:a.modelo||'',num_serie:a.num_serie||'',
+    urgencia:'Normal',descripcion:(a.prob?a.prob+': ':'')+a.texto,descripcion_original:a.texto,idioma:a.idioma,contacto:[S.cfg.nombre,S.cfg.tel].filter(Boolean).join(' · '),
+    estado:'Nuevo desde el móvil',actualizado:new Date().toISOString(),borrado:false};
+  await api('POST','/rest/v1/avisos_cliente?on_conflict=id',[fila],'resolution=merge-duplicates,return=minimal');
+  a.enNube=true;guardar()}
+async function refrescarAvisos(){
+  if(!real()||!S.avisos.length)return;
+  try{for(const a of S.avisos.filter(x=>!x.enNube)){await enviarNube(a)}
+    const ids=S.avisos.map(a=>a.id).filter(Boolean);if(!ids.length)return;
+    const d=await api('GET','/rest/v1/avisos_cliente?select=id,estado,actualizado&id=in.('+ids.join(',')+')')||[];
+    let cambio=false;for(const f of d){const a=S.avisos.find(x=>x.id===f.id);if(a&&f.estado&&f.estado!==a.estadoNube){
+      if(a.estadoNube&&f.estado!=='Nuevo desde el móvil')a.pasos.push({k:'Estado',t:f.estado,d:'Actualizado desde ATIA Connect',h:Date.now(),titulo:f.estado});
+      a.estadoNube=f.estado;cambio=true}}
+    if(cambio){guardar();pintar()}S.errNube='';}catch(e){S.errNube=String(e.message||e)}}
+setInterval(()=>{if(S.cfg.enlazado&&!document.hidden)refrescarAvisos()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.cfg.enlazado)refrescarAvisos()});
 let instalar=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalar=e;if(S.cfg.enlazado||S.paso==='listo')pintar()});
 const esIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
 const instalada=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
@@ -118,8 +152,9 @@ const actual=()=>S.avisos.find(a=>a.estado!=='Reparado');
 
 function inicio(){
   const a=actual();
-  return `<header class="top"><h1>Mi Estación<br><span class="muted" style="font-weight:600">Estación de ejemplo · Golden Wash</span></h1><button class="back" data-go="ajustes" aria-label="Ajustes y enlace">${ICO.gear}</button></header><main>
-  <section class="hero"><small>Hoy</small><b>${a?'5 de 6 máquinas en marcha':'6 de 6 máquinas en marcha'}</b><span>Gasto de este mes: 186,40 € · 2 reparaciones</span></section>
+  return `<header class="top"><h1>Mi Estación<br><span class="muted" style="font-weight:600">${real()?esc(nombreEst()):'Estación de ejemplo · Golden Wash'}</span></h1><button class="back" data-go="ajustes" aria-label="Ajustes y enlace">${ICO.gear}</button></header><main>
+  ${real()?`<section class="hero"><small>Hoy</small><b>${equiposDe()?equiposDe().length+' equipos en tu estación':'Conectada con ATIA Connect'}</b><span>${a?'1 aviso en curso':'Sin avisos abiertos'}</span></section>`:`<section class="hero"><small>Hoy</small><b>${a?'5 de 6 máquinas en marcha':'6 de 6 máquinas en marcha'}</b><span>Gasto de este mes: 186,40 € · 2 reparaciones</span></section>`}
+  ${S.errNube?`<p class="muted" style="color:var(--red)">Sin conexión con la nube: ${esc(S.errNube)}</p>`:''}
   ${a?`<button class="card opt" data-go="seguimiento" style="border-color:#f59e0b"><span class="ico" style="background:#f59e0b">${ICO.ok}</span><span style="display:flex;flex-direction:column;gap:2px;flex:1"><b>Aviso en curso · ${esc(a.maq||'Máquina')} · ${esc(a.prob||'Avería')}</b><span class="muted">${esc(a.pasos[a.pasos.length-1].t)}</span></span></button>`:''}
   <div class="grid2">
     <button class="big" style="background:#b91c1c" data-go="averia">Tengo una avería<span>Foto, voz y enviar</span></button>
@@ -128,7 +163,7 @@ function inicio(){
     <button class="big" style="background:#475569" data-go="maquinas">Mis máquinas<span>Cómo están hoy</span></button>
   </div>
   <button class="ghost" id="evaq" style="height:52px;border-radius:16px;display:flex;align-items:center;gap:10px"><span class="evadot">EVA</span>Pregunta a EVA</button>
-  <p class="demo">Demostración con datos de ejemplo.</p></main>`;
+  <p class="demo">${real()?'Enlazada con ATIA Connect de tu estación.':'Demostración con datos de ejemplo.'}</p></main>`;
 }
 
 function averia(){
@@ -141,7 +176,8 @@ function averia(){
       <button class="round ${S.grabando?'rec':''}" id="mic" aria-label="${S.grabando?'Terminar grabación':'Grabar audio'}">${ICO.mic}</button>
       <button class="btn" id="aEnviar" style="flex:1">Enviar ${ICO.send}</button></div>
   </section>
-  <div><p class="lbl">¿Qué máquina?</p><div class="chips">${MAQ.map(m=>`<button class="chip" data-maq="${m}" aria-pressed="${S.maq===m}">${m}</button>`).join('')}</div></div>
+  ${real()&&est()&&(est().estaciones||[]).length>1?`<div><p class="lbl">¿Qué estación?</p><div class="chips" style="grid-template-columns:repeat(2,minmax(0,1fr))">${est().estaciones.map(e=>`<button class="chip" data-est="${esc(e)}" aria-pressed="${S.estSel===e}">${esc(e)}</button>`).join('')}</div></div>`:''}
+  <div><p class="lbl">¿Qué máquina?</p><div class="chips" style="${real()&&equiposDe()?'grid-template-columns:repeat(2,minmax(0,1fr))':''}">${(real()&&equiposDe()?equiposDe().map(q=>etiquetaEq(q)):MAQ).map(m=>`<button class="chip" style="height:auto;min-height:46px;padding:6px" data-maq="${esc(m)}" aria-pressed="${S.maq===m}">${esc(m)}</button>`).join('')}</div></div>
   <div><p class="lbl">¿Qué le pasa?</p><div class="chips">${Object.keys(PROB).map(p=>`<button class="chip" data-prob="${p}" aria-pressed="${S.prob===p}">${p}</button>`).join('')}</div></div>
   <section class="card" style="border-color:var(--blue);display:flex;flex-direction:column;gap:8px">
     <label for="texto" style="font-weight:800;color:light-dark(#0f2a5c,#cfe0fa)">Explica la avería <span style="color:var(--red)">· obligatorio</span></label>
@@ -176,7 +212,7 @@ function seguimiento(){
   <section class="hero" style="background:${a.estado==='Reparado'?'var(--green)':'#b45309'}"><small style="color:#fde7c7">Ahora mismo</small><b>${esc(ult.titulo||ult.t)}</b>${a.llegada?`<span>Llega sobre las <b style="font-size:16px">${a.llegada}</b></span>`:''}</section>
   <section class="card"><ol class="steps">${a.pasos.map(p=>`<li><span class="dot ${p.k==='Pasa'?'pass':'ok'}">${p.k==='Pasa'?ICO.swap:ICO.ok}</span><span><b style="font-weight:600">${esc(p.t)}</b>${p.d?`<br><span class="muted">${esc(p.d)}</span>`:''}</span><span class="t">${hora(p.h)}</span></li>`).join('')}${futuros.map(f=>`<li><span class="dot"></span><span class="muted" style="font-size:15px">${f}</span><span></span></li>`).join('')}</ol></section>
   ${tec?`<section class="card row"><span class="ico" style="border-radius:50%;background:var(--bluebg);color:var(--blue);font-weight:800">${tec==='Técnico 1'?'T1':'T2'}</span><span style="flex:1"><b>${tec} · va a tu estación</b><br><span class="muted">Servicio técnico Golden Wash</span></span></section>`:''}
-  <section class="card" style="border-style:dashed;display:flex;flex-direction:column;gap:8px"><b style="font-size:14px">Modo demostración · lo que harían los técnicos</b><div style="display:flex;flex-wrap:wrap;gap:8px">${botonesDemo(a)}</div></section>
+  ${real()?`<section class="card" style="display:flex;flex-direction:column;gap:6px"><b style="font-size:14px">${a.enNube?'✓ Recibido en la nube de tu estación':'⏳ Pendiente de subir (sin conexión)'}</b><span class="muted">${a.estadoNube?'Estado en ATIA Connect: '+esc(a.estadoNube):'ATIA Connect lo recoge en su próxima sincronización.'}</span><button class="ghost" id="refrescar">Actualizar estado</button></section>`:`<section class="card" style="border-style:dashed;display:flex;flex-direction:column;gap:8px"><b style="font-size:14px">Modo demostración · lo que harían los técnicos</b><div style="display:flex;flex-wrap:wrap;gap:8px">${botonesDemo(a)}</div></section>`}
   <p class="demo">Te avisamos en cada paso. No hace falta llamar para saber cómo va.</p></main>`;
 }
 function botonesDemo(a){
@@ -199,6 +235,7 @@ function tienda(){
 function maquinas(){
   const a=actual();
   const m=[['Puente','#16a34a','Funciona · 1.240 lavados este mes'],['Box 1','#16a34a','Funciona · 610 lavados'],['Box 2',a?'#b91c1c':'#16a34a',a?'Parada · aviso en curso':'Funciona · 540 lavados'],['Box 3','#f59e0b','Toca preventivo esta semana'],['Aspirador','#16a34a','Funciona'],['Sacudidor','#16a34a','Funciona']];
+  if(real()&&equiposDe()){const l=equiposDe();return cab('Mis máquinas')+`<main>${l.map(q=>{const av=S.avisos.find(x=>x.estado!=='Reparado'&&x.maq===etiquetaEq(q));return `<section class="card row"><span class="sema" style="background:${av?'#b91c1c':'#16a34a'}"></span><span style="flex:1"><b>${esc(q.nombre||'Equipo')}</b><br><span class="muted">${esc(q.modelo||'')}${av?' · aviso en curso':''}</span></span></section>`}).join('')}<p class="demo">Equipos de tu ATIA Connect.</p></main>`}
   return cab('Mis máquinas')+`<main>${m.map(([n,c,t])=>`<section class="card row"><span class="sema" style="background:${c}"></span><span style="flex:1"><b>${n}</b><br><span class="muted">${t}</span></span></section>`).join('')}<p class="demo">Datos de ejemplo.</p></main>`;
 }
 
@@ -219,7 +256,7 @@ function registro(){
     <button class="btn" id="escanear" style="background:var(--blue)">${ICO.qr} Escanear el QR</button>
     <label for="codigo" class="lbl" style="margin:6px 0 0">O pega el código de enlace</label>
     <input id="codigo" value="${esc(c.codigo)}" placeholder="ATIA-…" autocomplete="off" style="height:52px;border:2px solid var(--line);border-radius:12px;padding:0 12px;font:500 16px Inter,sans-serif;color:var(--ink);background:var(--card)">
-    ${c.codigo.length>=10?`<section class="wa" style="flex-direction:row;align-items:center"><span class="ico" style="background:var(--green)">${ICO.check}</span><span><b style="color:var(--greenink)">Estación encontrada</b><br><span class="muted" style="color:var(--greenink)">Estación de ejemplo · 6 máquinas · Golden Wash</span></span></section>`:''}
+    ${c.codigo.length>=10?`<section class="wa" style="flex-direction:row;align-items:center"><span class="ico" style="background:var(--green)">${ICO.check}</span><span><b style="color:var(--greenink)">Estación encontrada</b><br><span class="muted" style="color:var(--greenink)">${real()&&est()?esc(nombreEst())+' · '+(est().equipos||[]).length+' equipos':'Estación de ejemplo · 6 máquinas · Golden Wash'}</span></span></section>`:''}
     <button class="btn" data-paso="datos" ${c.codigo.length>=10?'':'disabled'}>Continuar</button></main>`;
   if(S.paso==='datos'){const ok=c.nombre.trim().length>1&&c.tel.replace(/\D/g,'').length>=9&&c.acepta;
     return `<header class="top"><button class="back" data-paso="enlazar" aria-label="Volver">${ICO.back}</button><h1>Tus datos</h1></header><main>${pasoTxt(2)}
@@ -232,14 +269,14 @@ function registro(){
     <button class="btn" data-paso="listo" ${ok?'':'disabled'}>Continuar</button></main>`;}
   return `<main>${pasoTxt(3)}
     <section class="hero" style="background:var(--green)"><small style="color:#dcfce7">Listo</small><b>Móvil enlazado</b><span>Hola, ${esc(c.nombre.split(' ')[0]||'')}. Ya puedes avisar de averías.</span></section>
-    <section class="card" style="display:flex;flex-direction:column;gap:8px"><b>Hemos recibido de tu estación</b>${MAQ.map(m=>`<span class="row"><span class="sema" style="background:var(--green)"></span>${m}</span>`).join('')}</section>
+    <section class="card" style="display:flex;flex-direction:column;gap:8px"><b>Hemos recibido de tu estación</b>${real()&&!est()?`<span class="muted">${S.sinEst?'Tu ATIA Connect aún no ha enviado sus equipos: pulsa «Sincronizar ahora» en el ordenador.':'Cargando tus equipos…'}</span>`:''}${(real()&&est()?(est().equipos||[]).map(etiquetaEq):(real()?[]:MAQ)).map(m=>`<span class="row"><span class="sema" style="background:var(--green)"></span>${esc(m)}</span>`).join('')}</section>
     <section class="card" style="display:flex;flex-direction:column;gap:6px"><b>Así irán tus avisos</b><span class="muted">1. A tu ATIA Connect del ordenador, siempre.</span><span class="muted">2. A los técnicos de tu zona por tablet, o al Panel ATIA de Golden Wash.</span></section>
     ${bloqueInstalar()}
     <button class="btn" id="entrar" style="background:var(--green)">Entrar</button></main>`;
 }
 function ajustes(){const c=S.cfg;
   return cab('Ajustes')+`<main><section class="card" style="display:flex;flex-direction:column;gap:6px"><b>${esc(c.nombre)} · ${esc(c.cargo)}</b><span class="muted">${esc(c.tel)}</span><span class="muted">Idioma: ${S.lang==='ca'?'Català':'Castellano'}</span></section>
-  <section class="wa" style="flex-direction:row;align-items:center"><span class="ico" style="background:var(--green)">${ICO.check}</span><span><b style="color:var(--greenink)">Enlazado con ATIA Connect</b><br><span class="muted" style="color:var(--greenink)">Estación de ejemplo · código …${esc(c.codigo.slice(-4))}</span></span></section>
+  <section class="wa" style="flex-direction:row;align-items:center"><span class="ico" style="background:var(--green)">${ICO.check}</span><span><b style="color:var(--greenink)">Enlazado con ATIA Connect</b><br><span class="muted" style="color:var(--greenink)">${real()?esc(nombreEst()):'Estación de ejemplo'} · código …${esc(c.codigo.slice(-4))}</span></span></section>
   ${bloqueInstalar()}
   <button class="ghost" id="desenlazar" style="height:52px;color:var(--red);border-color:var(--red)">Desenlazar este móvil</button><p class="demo">Al desenlazar se vuelve a la pantalla de registro.</p></main>`;}
 
@@ -253,7 +290,9 @@ function nuevoAviso(){
   const n=new Date(),num='MI-'+n.getFullYear()+String(n.getMonth()+1).padStart(2,'0')+String(n.getDate()).padStart(2,'0')+'-'+String(S.avisos.length+1).padStart(3,'0');
   const pasos=[{k:'Enviado',t:'Aviso enviado',d:'Registrado también en tu ATIA Connect del ordenador',h:Date.now(),titulo:'Aviso enviado'},
     {k:'Recibido',t:S.destino==='tablet'?'Recibido por los técnicos':'Recibido en el Panel ATIA',d:S.destino==='tablet'?'Ha llegado a las tablets de los técnicos de tu zona':'Golden Wash está asignando el técnico',h:Date.now()+1000,titulo:'Esperando a que un técnico lo coja'}];
-  S.avisos.unshift({num,maq:S.maq,prob:S.prob,texto:S.texto,idioma:S.lang,audio:S.audio,destino:S.destino,creado:Date.now(),estado:'Abierto',pasos,tecnico:'',pasado:false,llegada:''});
+  if(real())pasos.splice(1,1,{k:'Recibido',t:'Enviado a tu ATIA Connect',d:'Lo recoge el ordenador de tu estación y lo pasa al servicio técnico',h:Date.now()+1000,titulo:'Aviso enviado a tu estación'});
+  const q=(real()&&equiposDe()||[]).find(x=>etiquetaEq(x)===S.maq);
+  S.avisos.unshift({id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())),estacion:S.estSel||(est()?.estaciones||[])[0]||'',equipo:q?q.nombre:S.maq,modelo:q?q.modelo||'':'',num_serie:q?q.num_serie||'':'',enNube:false,num,maq:S.maq,prob:S.prob,texto:S.texto,idioma:S.lang,audio:S.audio,destino:S.destino,creado:Date.now(),estado:'Abierto',pasos,tecnico:'',pasado:false,llegada:''});
   guardar();Object.assign(S,{maq:'',prob:'',texto:'',foto:'',audio:false,faltaTexto:false});
 }
 function demo(k){
@@ -267,8 +306,10 @@ function demo(k){
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('button,[data-go]');if(!t)return;
-  if(t.dataset.go){ir(t.dataset.go);return}
-  if(t.dataset.paso){if(t.disabled)return;S.paso=t.dataset.paso;pintar();window.scrollTo(0,0);return}
+  if(t.dataset.go){ir(t.dataset.go);if(t.dataset.go==='seguimiento')refrescarAvisos();return}
+  if(t.dataset.est){S.estSel=t.dataset.est;S.maq='';pintar();return}
+  if(t.id==='refrescar'){refrescarAvisos().then(()=>{pintar();toast(S.errNube?'Sin conexión':'Estado actualizado')});return}
+  if(t.dataset.paso){if(t.disabled)return;S.paso=t.dataset.paso;if(S.paso==='listo')cargarEstacion();pintar();window.scrollTo(0,0);return}
   if(t.dataset.cargo){S.cfg.cargo=t.dataset.cargo;pintar();return}
   if(t.id==='escanear'){S.cfg.codigo='ATIA-demo'+Math.random().toString(36).slice(2,12);toast('QR leído (demostración)');pintar();return}
   if(t.id==='instalar'&&instalar){instalar.prompt();instalar.userChoice.finally(()=>{instalar=null;pintar()});return}
@@ -287,7 +328,8 @@ document.addEventListener('click',e=>{
     if(!S.texto.trim())S.texto=S.lang==='ca'?'Es box 2 no té força, surt s\'aigua fluixa per ses dues pistoles des d\'aquest matí. → Al técnico: el box 2 no tiene fuerza, sale el agua floja por las dos pistolas desde esta mañana.':'El box 2 no tiene fuerza, sale el agua floja por las dos pistolas desde esta mañana. No sale ningún código.';
     if(!S.maq)S.maq='Box 2';if(!S.prob)S.prob='Sin presión';pintar();return}
   if(t.id==='aEnviar'){if(S.texto.trim().length<10){S.faltaTexto=true;pintar();document.getElementById('texto').focus();return}ir('enviar');return}
-  if(t.id==='confirmar'){nuevoAviso();ir('seguimiento');toast('Aviso enviado');return}
+  if(t.id==='confirmar'){nuevoAviso();ir('seguimiento');
+    if(real()){enviarNube(S.avisos[0]).then(()=>{toast('Aviso enviado a tu ATIA Connect');pintar()}).catch(e=>{S.errNube=String(e.message||e);toast('Sin conexión: se enviará al recuperarla');pintar()})}else toast('Aviso enviado (demostración)');return}
 });
 document.addEventListener('input',e=>{
   const id=e.target.id;
@@ -298,6 +340,7 @@ document.addEventListener('change',e=>{
   const r=new FileReader();r.onload=()=>{S.foto=r.result;pintar()};r.readAsDataURL(e.target.files[0]);
 });
 pintar();
+if(S.cfg.enlazado){cargarEstacion();refrescarAvisos()}else if(real())cargarEstacion();
 }
 </script>
 
