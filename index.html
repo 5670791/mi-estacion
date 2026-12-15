@@ -85,6 +85,30 @@ ol.steps li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;
 {
 const MAQ=['Puente','Box 1','Box 2','Box 3','Aspirador','Sacudidor'];
 const PROB={'No arranca':'¿Se enciende la pantalla? ¿Sale algún código o mensaje?','No cobra':'¿Monedas, tarjeta o fichas? ¿Se traga el dinero o lo devuelve?','Sin presión':'¿En qué pistola o programa? ¿Desde cuándo? ¿Sale algún código?','Pierde agua':'¿Por dónde sale el agua? ¿Gotea o sale mucha?','Hace ruido':'¿Qué parte suena? ¿Siempre o solo al arrancar?','Otro':'Cuéntanos qué pasa con todo el detalle que puedas.'};
+// 15/12/2026 · J.M.: NORMAS BÁSICAS DE EVA para los avisos. Si la explicación no basta, EVA lo dice ANTES de enviar
+// (lo aprendido con Repsol: «misma avería», «error motor»… sin código ni detalle → técnicos que van a ciegas).
+const EVA_VAGAS=['misma averia','misma averia de siempre','lo de siempre','la de siempre','igual que antes','igual que ayer','otra vez','se repite','no funciona','no va','esta estropead','esta averiad','esta rot','error motor','sobrecarga','falla','da error','fuera de servicio'];
+const sinTilde=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function revisarAviso(){
+  const t=sinTilde(S.texto).trim(), maq=sinTilde(S.maq), prob=S.prob||'', tips=[];
+  if(!t)return tips;                                   // solo audio: lo escucha el técnico / EVA
+  const pal=t.split(/\s+/).filter(Boolean).length, tiene=re=>re.test(t);
+  const vaga=EVA_VAGAS.find(v=>t.includes(v));
+  if(vaga&&pal<12)tips.push('Frases como «no funciona», «da error» o «misma avería» no le dicen al técnico qué pasa. Explica qué hace la máquina y qué ves.');
+  else if(pal<6)tips.push('Explícalo un poco más: qué hace la máquina, qué ves y desde cuándo.');
+  if(tiene(/codigo|error|alarma|mensaje|pantalla|display/)&&!tiene(/\d/))tips.push('¿Qué número o código sale en la pantalla? Si puedes, haz una foto de la pantalla.');
+  if(/box|centro|presion/.test(maq+' '+sinTilde(prob))&&!tiene(/box\s*\d|pista\s*\d|\b\d\b|todos|todas|uno|dos|tres|cuatro|cinco|seis/))tips.push('¿En qué box o pista? Indica el número (o «todos»).');
+  if(/aspira/.test(maq)&&!tiene(/\d|todos|los dos|ambos|uno|dos/))tips.push('¿Qué aspirador? Indica el número.');
+  if(prob==='Sin presión'){if(!tiene(/pistola|lanza|programa|espuma|cepillo|aclarado|cera|osmosis/))tips.push('¿En qué pistola o programa falta presión?');
+    if(!tiene(/todos|solo|un box|uno|box\s*\d|pista\s*\d/))tips.push('¿Le pasa a todos los boxes o solo a uno? Si es en todos, puede ser falta de presión en la red de agua y no una avería de la máquina.')}
+  if(prob==='No cobra'&&!tiene(/moneda|tarjeta|ficha|billete|token|bono/))tips.push('¿Con qué no cobra: monedas, tarjeta o fichas? ¿Se traga el dinero o lo devuelve?');
+  if(prob==='Pierde agua'&&!tiene(/arriba|abajo|suelo|manguera|rotula|lanza|pistola|bomba|tuberia|grifo|techo|lateral|deposito/))tips.push('¿Por dónde sale el agua (arriba, abajo, manguera, pistola…)? ¿Gotea o sale mucha?');
+  if(prob==='Hace ruido'&&!tiene(/motor|cepillo|rueda|bomba|turbina|rodamiento|correa|arrastre|ventilador|soplador/))tips.push('¿Qué parte hace el ruido (motor, cepillo, bomba, rueda…)? ¿Siempre o solo al arrancar?');
+  if(prob==='No arranca'&&!tiene(/pantalla|luz|encend|apag|diferencial|cuadro|reset|codigo|\d/))tips.push('¿Se enciende la pantalla o alguna luz? ¿Has probado a apagar y encender desde el cuadro?');
+  if(!tiene(/desde|hoy|ayer|manana|tarde|noche|dias?|semana|hora|rato|ahora|siempre/))tips.push('¿Desde cuándo pasa?');
+  if(!tiene(/parad|funciona|a medias|fuera de servicio|no va|no arranca|sigue/))tips.push('¿La máquina está parada del todo o sigue funcionando a medias?');
+  return tips.slice(0,3);
+}
 const CONSEJO={'Sin presión':'Mira que la llave de agua esté abierta y el filtro limpio. Si sigue igual, envíalo.','No cobra':'Prueba a apagar y encender el monedero desde el cuadro. Si sigue igual, envíalo.','No arranca':'Comprueba que no haya saltado el diferencial del cuadro. Si sigue igual, envíalo.'};
 const TEC=['Técnico 1','Técnico 2'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -199,6 +223,7 @@ function averia(){
     <textarea id="texto" class="${S.faltaTexto?'falta':''}" placeholder="Escribe aquí o graba un audio">${esc(S.texto)}</textarea>
     ${S.faltaTexto?'<span style="color:var(--red);font-size:13px;font-weight:700">Falta la explicación: sin ella el técnico no sabe qué llevar.</span>':'<span class="muted" style="color:var(--greenink)">El audio cuenta: si tu móvil sabe dictar, lo escribe aquí y lo puedes corregir.</span>'}
   </section>
+  ${S.evaTips&&S.evaTips.length?`<section class="eva" id="evaRev" style="flex-direction:column;align-items:stretch;gap:8px;border:2px solid #f59e0b"><span style="display:flex;gap:10px;align-items:center"><span class="evadot">EVA</span><b>EVA revisa tu aviso: falta algo para que el técnico sepa qué llevar</b></span><ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px">${S.evaTips.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="row"><button class="btn" id="evaCompletar" style="flex:1">Completar</button><button class="ghost" id="evaSeguir" style="flex:1">Enviar así</button></div></section>`:''}
   ${CONSEJO[S.prob]?`<section class="eva"><span class="evadot">EVA</span><span><b>Antes de enviar:</b> ${CONSEJO[S.prob]}</span></section>`:''}
   </main>`;
 }
@@ -341,7 +366,7 @@ function nuevoAviso(){
   S.avisos.unshift({id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())),estacion:S.estSel||(est()?.estaciones||[])[0]||'',equipo:q?q.nombre:S.maq,modelo:q?q.modelo||'':'',num_serie:q?q.num_serie||'':'',enNube:false,num,maq:S.maq,prob:S.prob,texto:S.texto,idioma:S.lang,audio:S.audio,destino:S.destino,creado:Date.now(),estado:'Abierto',pasos,tecnico:'',pasado:false,llegada:''});
   const nuevo=S.avisos[0];
   if(S.foto||S.audioData){MEDIA[nuevo.id]={foto:S.foto||'',audio:S.audioData||'',audioMime:S.audioMime||''};nuevo.conFoto=!!S.foto;nuevo.conAudio=!!S.audioData}
-  guardar();Object.assign(S,{maq:'',prob:'',texto:'',foto:'',audio:false,audioData:'',audioMime:'',audioUrl:'',audioSeg:0,dictado:false,faltaTexto:false});
+  guardar();Object.assign(S,{maq:'',prob:'',texto:'',foto:'',audio:false,audioData:'',audioMime:'',audioUrl:'',audioSeg:0,dictado:false,faltaTexto:false,evaVisto:false,evaTips:null});
 }
 function demo(k){
   const a=actual();if(!a)return;const h=Date.now();
@@ -376,13 +401,17 @@ document.addEventListener('click',e=>{
     S.grabando=false;S.audio=true;
     if(!S.texto.trim())S.texto=S.lang==='ca'?'Es box 2 no té força, surt s\'aigua fluixa per ses dues pistoles des d\'aquest matí. → Al técnico: el box 2 no tiene fuerza, sale el agua floja por las dos pistolas desde esta mañana.':'El box 2 no tiene fuerza, sale el agua floja por las dos pistolas desde esta mañana. No sale ningún código.';
     if(!S.maq)S.maq='Box 2';if(!S.prob)S.prob='Sin presión';pintar();return}
-  if(t.id==='aEnviar'){if(S.texto.trim().length<10&&!S.audioData){S.faltaTexto=true;pintar();document.getElementById('texto').focus();return}ir('enviar');return}
+  if(t.id==='aEnviar'){if(S.texto.trim().length<10&&!S.audioData){S.faltaTexto=true;pintar();document.getElementById('texto').focus();return}
+    if(!S.evaVisto){const tips=revisarAviso();S.evaVisto=true;if(tips.length){S.evaTips=tips;pintar();const r=document.getElementById('evaRev');if(r)r.scrollIntoView({behavior:'smooth',block:'center'});return}}
+    S.evaTips=null;ir('enviar');return}
+  if(t.id==='evaCompletar'){const x=document.getElementById('texto');if(x){x.scrollIntoView({behavior:'smooth',block:'center'});x.focus();x.setSelectionRange(x.value.length,x.value.length)}return}
+  if(t.id==='evaSeguir'){S.evaTips=null;ir('enviar');return}
   if(t.id==='confirmar'){nuevoAviso();ir('seguimiento');
     if(real()){enviarNube(S.avisos[0]).then(()=>{toast('Aviso enviado a tu ATIA Connect');pintar()}).catch(e=>{S.errNube=String(e.message||e);toast('Sin conexión: se enviará al recuperarla');pintar()})}else toast('Aviso enviado (demostración)');return}
 });
 document.addEventListener('input',e=>{
   const id=e.target.id;
-  if(id==='codigo'||id==='nombre'||id==='tel'){S.cfg[id]=e.target.value.trim()==='' ? '' : e.target.value;const pos=e.target.selectionStart;if(id==='codigo'||(S.paso==='datos')){pintar();const el=document.getElementById(id);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(_){}}}return}if(e.target.id==='texto'){S.texto=e.target.value;if(S.faltaTexto&&S.texto.trim().length>=10){S.faltaTexto=false;e.target.classList.remove('falta')}}});
+  if(id==='codigo'||id==='nombre'||id==='tel'){S.cfg[id]=e.target.value.trim()==='' ? '' : e.target.value;const pos=e.target.selectionStart;if(id==='codigo'||(S.paso==='datos')){pintar();const el=document.getElementById(id);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(_){}}}return}if(e.target.id==='texto'){S.texto=e.target.value;S.evaVisto=false;if(S.faltaTexto&&S.texto.trim().length>=10){S.faltaTexto=false;e.target.classList.remove('falta')}}});
 document.addEventListener('change',e=>{
   if(e.target.id==='acepta'){S.cfg.acepta=e.target.checked;pintar();return}
   if(e.target.id!=='foto'||!e.target.files[0])return;
