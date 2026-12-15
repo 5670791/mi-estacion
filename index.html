@@ -116,19 +116,33 @@ const nombreEst=()=>est()?.cliente||(est()?.estaciones||[])[0]||'Tu estación';
 const equiposDe=()=>{const e=est();if(!e)return null;const l=(e.equipos||[]).filter(q=>!S.estSel||!q.estacion||q.estacion===S.estSel);return l};
 const etiquetaEq=q=>(q.nombre||'Equipo')+(q.modelo?' · '+q.modelo:'');
 const fechaATIA=d=>{const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())};
+// 15/12/2026 · foto y audio reales: se guardan en memoria hasta subirlos (tabla avisos_media, SQL 13)
+const MEDIA={};
+const b64=dataUrl=>String(dataUrl||'').split(',')[1]||'';
+async function subirMedia(a){
+  const m=MEDIA[a.id];if(!m)return;
+  const filas=[];
+  if(m.foto&&!m.fotoOk)filas.push({id:crypto.randomUUID(),cliente_token:S.cfg.codigo,aviso_id:a.id,tipo:'foto',mime:'image/jpeg',datos:b64(m.foto)});
+  if(m.audio&&!m.audioOk)filas.push({id:crypto.randomUUID(),cliente_token:S.cfg.codigo,aviso_id:a.id,tipo:'audio',mime:m.audioMime||'audio/webm',datos:b64(m.audio)});
+  for(const f of filas){await api('POST','/rest/v1/avisos_media',[f],'return=minimal');if(f.tipo==='foto')m.fotoOk=true;else m.audioOk=true}
+}
 async function enviarNube(a){
+  await subirMedia(a);
   const d=new Date(a.creado);
   const fila={id:a.id,cliente_token:S.cfg.codigo,origen:'movil',fecha:fechaATIA(d),estacion:a.estacion||'',equipo:a.equipo||a.maq||'',modelo:a.modelo||'',num_serie:a.num_serie||'',
-    urgencia:'Normal',descripcion:(a.prob?a.prob+': ':'')+a.texto,descripcion_original:a.texto,idioma:a.idioma,contacto:[S.cfg.nombre,S.cfg.tel].filter(Boolean).join(' · '),
-    estado:'Nuevo desde el móvil',actualizado:new Date().toISOString(),borrado:false};
+    urgencia:'Normal',descripcion:(a.prob?a.prob+': ':'')+(a.texto&&a.texto.trim()?a.texto:'(explicado en el audio adjunto)'),descripcion_original:a.texto,idioma:a.idioma,contacto:[S.cfg.nombre,S.cfg.tel].filter(Boolean).join(' · '),
+    estado:'Nuevo desde el móvil',actualizado:new Date().toISOString(),borrado:false,
+    ...(a.conFoto?{foto_url:'media:foto'}:{}),...(a.conAudio?{audio_url:'media:audio'}:{})};
   await api('POST','/rest/v1/avisos_cliente?on_conflict=id',[fila],'resolution=merge-duplicates,return=minimal');
   a.enNube=true;guardar()}
 async function refrescarAvisos(){
   if(!real()||!S.avisos.length)return;
   try{for(const a of S.avisos.filter(x=>!x.enNube)){await enviarNube(a)}
     const ids=S.avisos.map(a=>a.id).filter(Boolean);if(!ids.length)return;
-    const d=await api('GET','/rest/v1/avisos_cliente?select=id,estado,actualizado&id=in.('+ids.join(',')+')')||[];
-    let cambio=false;for(const f of d){const a=S.avisos.find(x=>x.id===f.id);if(a&&f.estado&&f.estado!==a.estadoNube){
+    const d=await api('GET','/rest/v1/avisos_cliente?select=id,estado,actualizado,tecnico_nombre,tecnico_tel&id=in.('+ids.join(',')+')')||[];
+    let cambio=false;for(const f of d){const a=S.avisos.find(x=>x.id===f.id);
+      if(a&&f.tecnico_nombre&&f.tecnico_nombre!==a.tecReal){a.tecReal=f.tecnico_nombre;a.tecTel=f.tecnico_tel||'';cambio=true}
+      if(a&&f.estado&&f.estado!==a.estadoNube){
       if(a.estadoNube&&f.estado!=='Nuevo desde el móvil')a.pasos.push({k:'Estado',t:f.estado,d:'Actualizado desde ATIA Connect',h:Date.now(),titulo:f.estado});
       a.estadoNube=f.estado;cambio=true}}
     if(cambio){guardar();pintar()}S.errNube='';}catch(e){S.errNube=String(e.message||e)}}
@@ -171,7 +185,7 @@ function averia(){
   return cab('Tengo una avería','inicio',`<div class="lang" role="group" aria-label="Idioma"><button data-lang="es" aria-pressed="${S.lang==='es'}">ES</button><button data-lang="ca" aria-pressed="${S.lang==='ca'}">CA</button></div>`)+`<main>
   <section class="wa"><p>Avisa como por WhatsApp: foto, voz y enviar</p>
     <div class="row">${S.foto?`<img class="thumb" src="${S.foto}" alt="Foto de la avería">`:`<span class="thumb">Sin foto</span>`}
-      <span style="flex:1" class="muted">${S.audio?`<b style="color:var(--greenink)">Audio 0:12 (${S.lang==='ca'?'catalán':'castellano'})</b><br>EVA lo ha pasado a texto abajo.`:S.grabando?'<b style="color:var(--red)">Grabando… pulsa otra vez para terminar</b>':'Haz una foto de la máquina y, si quieres, explícalo hablando.'}</span></div>
+      <span style="flex:1" class="muted">${S.audio?`<b style="color:var(--greenink)">Audio grabado${S.audioSeg?' · '+S.audioSeg+' s':''} (${S.lang==='ca'?'catalán':'castellano'})</b>${S.audioUrl?`<br><audio controls src="${S.audioUrl}" style="width:100%;height:36px;margin-top:4px"></audio>`:''}${S.dictado?'<br>Lo que has dicho está escrito abajo.':''}`:S.grabando?'<b style="color:var(--red)">Grabando… pulsa otra vez el micro para terminar</b>':'Haz una foto de la máquina y, si quieres, explícalo hablando.'}</span></div>
     <div class="row"><label class="round" aria-label="Hacer foto">${ICO.cam}<input type="file" accept="image/*" capture="environment" id="foto" hidden></label>
       <button class="round ${S.grabando?'rec':''}" id="mic" aria-label="${S.grabando?'Terminar grabación':'Grabar audio'}">${ICO.mic}</button>
       <button class="btn" id="aEnviar" style="flex:1">Enviar ${ICO.send}</button></div>
@@ -183,7 +197,7 @@ function averia(){
     <label for="texto" style="font-weight:800;color:light-dark(#0f2a5c,#cfe0fa)">Explica la avería <span style="color:var(--red)">· obligatorio</span></label>
     <span class="muted">${esc(guia)}</span>
     <textarea id="texto" class="${S.faltaTexto?'falta':''}" placeholder="Escribe aquí o graba un audio">${esc(S.texto)}</textarea>
-    ${S.faltaTexto?'<span style="color:var(--red);font-size:13px;font-weight:700">Falta la explicación: sin ella el técnico no sabe qué llevar.</span>':'<span class="muted" style="color:var(--greenink)">El audio cuenta: EVA lo escribe aquí y lo puedes corregir.</span>'}
+    ${S.faltaTexto?'<span style="color:var(--red);font-size:13px;font-weight:700">Falta la explicación: sin ella el técnico no sabe qué llevar.</span>':'<span class="muted" style="color:var(--greenink)">El audio cuenta: si tu móvil sabe dictar, lo escribe aquí y lo puedes corregir.</span>'}
   </section>
   ${CONSEJO[S.prob]?`<section class="eva"><span class="evadot">EVA</span><span><b>Antes de enviar:</b> ${CONSEJO[S.prob]}</span></section>`:''}
   </main>`;
@@ -192,7 +206,7 @@ function averia(){
 function enviar(){
   return cab('Enviar aviso','averia')+`<main>
   <section class="card row" style="align-items:flex-start">${S.foto?`<img class="thumb" style="width:72px;height:72px" src="${S.foto}" alt="">`:`<span class="thumb" style="width:72px;height:72px">Sin foto</span>`}
-    <span style="display:flex;flex-direction:column;gap:4px"><b>${esc(S.maq||'Máquina sin elegir')} · ${esc(S.prob||'Problema sin elegir')}</b><span style="font-size:14px">${esc(S.texto)}</span>${S.audio?'<span class="muted">Con audio 0:12</span>':''}</span></section>
+    <span style="display:flex;flex-direction:column;gap:4px"><b>${esc(S.maq||'Máquina sin elegir')} · ${esc(S.prob||'Problema sin elegir')}</b><span style="font-size:14px">${esc(S.texto)}</span>${S.audio?'<span class="muted">Con audio'+(S.audioSeg?' · '+S.audioSeg+' s':'')+'</span>':''}</span></section>
   <section class="wa" style="flex-direction:row;align-items:center"><span class="ico" style="background:var(--green)">${ICO.check}</span><span><b style="color:var(--greenink)">ATIA Connect de tu estación · automático</b><br><span class="muted" style="color:var(--greenink)">Se registra solo en el programa del ordenador, con el mismo número.</span></span></section>
   <p class="lbl" style="margin:4px 0 0;font-size:15px">Además, avisar a:</p>
   <button class="opt" data-dest="panel" aria-pressed="${S.destino==='panel'}"><span class="ico" style="background:var(--blue)">${ICO.pc}</span><span style="flex:1"><b>Panel ATIA · Golden Wash</b><br><span class="muted">Golden Wash asigna el técnico y lo sigues aquí.</span></span></button>
@@ -211,10 +225,19 @@ function seguimiento(){
   <p class="muted" style="margin:0">Aviso ${esc(a.num)} · enviado a las ${hora(a.creado)}</p>
   <section class="hero" style="background:${a.estado==='Reparado'?'var(--green)':'#b45309'}"><small style="color:#fde7c7">Ahora mismo</small><b>${esc(ult.titulo||ult.t)}</b>${a.llegada?`<span>Llega sobre las <b style="font-size:16px">${a.llegada}</b></span>`:''}</section>
   <section class="card"><ol class="steps">${a.pasos.map(p=>`<li><span class="dot ${p.k==='Pasa'?'pass':'ok'}">${p.k==='Pasa'?ICO.swap:ICO.ok}</span><span><b style="font-weight:600">${esc(p.t)}</b>${p.d?`<br><span class="muted">${esc(p.d)}</span>`:''}</span><span class="t">${hora(p.h)}</span></li>`).join('')}${futuros.map(f=>`<li><span class="dot"></span><span class="muted" style="font-size:15px">${f}</span><span></span></li>`).join('')}</ol></section>
-  ${tec?`<section class="card row"><span class="ico" style="border-radius:50%;background:var(--bluebg);color:var(--blue);font-weight:800">${tec==='Técnico 1'?'T1':'T2'}</span><span style="flex:1"><b>${tec} · va a tu estación</b><br><span class="muted">Servicio técnico Golden Wash</span></span></section>`:''}
+  ${real()&&a.tecReal?`<section class="card row"><span class="ico" style="border-radius:50%;background:var(--bluebg);color:var(--blue);font-weight:800">${esc(a.tecReal.slice(0,2).toUpperCase())}</span><span style="flex:1"><b>${esc(a.tecReal)} · va a tu estación</b>${a.tecTel?`<br><a href="tel:${esc(a.tecTel)}">${esc(a.tecTel)}</a>`:''}</span></section>`:''}
+  ${real()?contactoSat():''}
+  ${!real()&&tec?`<section class="card row"><span class="ico" style="border-radius:50%;background:var(--bluebg);color:var(--blue);font-weight:800">${tec==='Técnico 1'?'T1':'T2'}</span><span style="flex:1"><b>${tec} · va a tu estación</b><br><span class="muted">Servicio técnico Golden Wash</span></span></section>`:''}
   ${real()?`<section class="card" style="display:flex;flex-direction:column;gap:6px"><b style="font-size:14px">${a.enNube?'✓ Recibido en la nube de tu estación':'⏳ Pendiente de subir (sin conexión)'}</b><span class="muted">${a.estadoNube?'Estado en ATIA Connect: '+esc(a.estadoNube):'ATIA Connect lo recoge en su próxima sincronización.'}</span><button class="ghost" id="refrescar">Actualizar estado</button></section>`:`<section class="card" style="border-style:dashed;display:flex;flex-direction:column;gap:8px"><b style="font-size:14px">Modo demostración · lo que harían los técnicos</b><div style="display:flex;flex-wrap:wrap;gap:8px">${botonesDemo(a)}</div></section>`}
   <p class="demo">Te avisamos en cada paso. No hace falta llamar para saber cómo va.</p></main>`;
 }
+function contactoSat(){
+  const s=(est()&&est().sat)||{};if(!s.correo&&!s.whatsapp)return '';
+  const tel=String(s.whatsapp||'').replace(/[^0-9]/g,'');
+  return `<section class="card" style="display:flex;flex-direction:column;gap:8px"><b>Tu servicio técnico</b>
+    ${tel?`<div class="row" style="flex-wrap:wrap"><a class="ghost" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/${tel}">WhatsApp</a><a class="ghost" style="display:inline-flex;align-items:center;text-decoration:none" href="tel:+${tel}">Llamar</a><span class="muted">+${esc(tel)}</span></div>`:''}
+    ${s.correo?`<div class="row" style="flex-wrap:wrap"><a class="ghost" style="display:inline-flex;align-items:center;text-decoration:none" href="mailto:${esc(s.correo)}">Correo</a><span class="muted">${esc(s.correo)}</span></div>`:''}
+    <span class="muted">Datos de la Configuración de tu ATIA Connect.</span></section>`}
 function botonesDemo(a){
   const b=[];
   if(!a.tecnico)b.push(['coger','Técnico 1 lo coge']);
@@ -286,6 +309,29 @@ function pintar(){
   document.getElementById('app').innerHTML=v();
 }
 
+// Foto: máximo 1600 px en JPEG (unos 200-300 KB) para que suba rápido con poca cobertura
+function reducirFoto(dataUrl){return new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height));
+  const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  try{res(c.toDataURL('image/jpeg',0.8))}catch(e){res(dataUrl)}};im.onerror=()=>res(dataUrl);im.src=dataUrl})}
+// Audio real: graba con el micrófono y, si el móvil sabe dictar, escribe lo que dice en «Explica la avería»
+let REC=null,DICT=null,T0=0;
+async function grabarReal(){
+  if(REC&&REC.state==='recording'){REC.stop();try{DICT&&DICT.stop()}catch(e){}return}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('Sin permiso para el micrófono');return}
+  const tipos=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'];const mime=tipos.find(x=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(x))||'';
+  REC=new MediaRecorder(st,mime?{mimeType:mime,audioBitsPerSecond:32000}:undefined);const trozos=[];
+  REC.ondataavailable=ev=>{if(ev.data&&ev.data.size)trozos.push(ev.data)};
+  REC.onstop=()=>{st.getTracks().forEach(x=>x.stop());const blob=new Blob(trozos,{type:REC.mimeType||mime||'audio/webm'});
+    S.audioSeg=Math.max(1,Math.round((Date.now()-T0)/1000));S.audioMime=blob.type;S.audioUrl=URL.createObjectURL(blob);
+    const fr=new FileReader();fr.onload=()=>{S.audioData=fr.result;S.audio=true;S.grabando=false;S.faltaTexto=false;pintar()};fr.readAsDataURL(blob)};
+  T0=Date.now();REC.start();S.grabando=true;S.dictado=false;pintar();
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(SR){try{DICT=new SR();DICT.lang=S.lang==='ca'?'ca-ES':'es-ES';DICT.continuous=true;DICT.interimResults=false;
+    DICT.onresult=ev=>{let t='';for(let i=ev.resultIndex;i<ev.results.length;i++)if(ev.results[i].isFinal)t+=ev.results[i][0].transcript+' ';
+      if(t.trim()){S.texto=(S.texto?S.texto.trim()+' ':'')+t.trim();S.dictado=true;const el=document.getElementById('texto');if(el)el.value=S.texto}};
+    DICT.onerror=()=>{};DICT.start()}catch(e){}}
+  setTimeout(()=>{if(REC&&REC.state==='recording')REC.stop()},120000);   // máximo 2 minutos
+}
 function nuevoAviso(){
   const n=new Date(),num='MI-'+n.getFullYear()+String(n.getMonth()+1).padStart(2,'0')+String(n.getDate()).padStart(2,'0')+'-'+String(S.avisos.length+1).padStart(3,'0');
   const pasos=[{k:'Enviado',t:'Aviso enviado',d:'Registrado también en tu ATIA Connect del ordenador',h:Date.now(),titulo:'Aviso enviado'},
@@ -293,7 +339,9 @@ function nuevoAviso(){
   if(real())pasos.splice(1,1,{k:'Recibido',t:'Enviado a tu ATIA Connect',d:'Lo recoge el ordenador de tu estación y lo pasa al servicio técnico',h:Date.now()+1000,titulo:'Aviso enviado a tu estación'});
   const q=(real()&&equiposDe()||[]).find(x=>etiquetaEq(x)===S.maq);
   S.avisos.unshift({id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())),estacion:S.estSel||(est()?.estaciones||[])[0]||'',equipo:q?q.nombre:S.maq,modelo:q?q.modelo||'':'',num_serie:q?q.num_serie||'':'',enNube:false,num,maq:S.maq,prob:S.prob,texto:S.texto,idioma:S.lang,audio:S.audio,destino:S.destino,creado:Date.now(),estado:'Abierto',pasos,tecnico:'',pasado:false,llegada:''});
-  guardar();Object.assign(S,{maq:'',prob:'',texto:'',foto:'',audio:false,faltaTexto:false});
+  const nuevo=S.avisos[0];
+  if(S.foto||S.audioData){MEDIA[nuevo.id]={foto:S.foto||'',audio:S.audioData||'',audioMime:S.audioMime||''};nuevo.conFoto=!!S.foto;nuevo.conAudio=!!S.audioData}
+  guardar();Object.assign(S,{maq:'',prob:'',texto:'',foto:'',audio:false,audioData:'',audioMime:'',audioUrl:'',audioSeg:0,dictado:false,faltaTexto:false});
 }
 function demo(k){
   const a=actual();if(!a)return;const h=Date.now();
@@ -323,11 +371,12 @@ document.addEventListener('click',e=>{
   if(t.dataset.pedir){toast(t.dataset.pedir+': pedido de ejemplo apuntado');return}
   if(t.id==='evaq'){toast('EVA responderá aquí en la versión conectada');return}
   if(t.id==='mic'){
+    if(window.MediaRecorder&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&real()){grabarReal();return}
     if(!S.grabando){S.grabando=true;pintar();return}
     S.grabando=false;S.audio=true;
     if(!S.texto.trim())S.texto=S.lang==='ca'?'Es box 2 no té força, surt s\'aigua fluixa per ses dues pistoles des d\'aquest matí. → Al técnico: el box 2 no tiene fuerza, sale el agua floja por las dos pistolas desde esta mañana.':'El box 2 no tiene fuerza, sale el agua floja por las dos pistolas desde esta mañana. No sale ningún código.';
     if(!S.maq)S.maq='Box 2';if(!S.prob)S.prob='Sin presión';pintar();return}
-  if(t.id==='aEnviar'){if(S.texto.trim().length<10){S.faltaTexto=true;pintar();document.getElementById('texto').focus();return}ir('enviar');return}
+  if(t.id==='aEnviar'){if(S.texto.trim().length<10&&!S.audioData){S.faltaTexto=true;pintar();document.getElementById('texto').focus();return}ir('enviar');return}
   if(t.id==='confirmar'){nuevoAviso();ir('seguimiento');
     if(real()){enviarNube(S.avisos[0]).then(()=>{toast('Aviso enviado a tu ATIA Connect');pintar()}).catch(e=>{S.errNube=String(e.message||e);toast('Sin conexión: se enviará al recuperarla');pintar()})}else toast('Aviso enviado (demostración)');return}
 });
@@ -337,7 +386,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id==='acepta'){S.cfg.acepta=e.target.checked;pintar();return}
   if(e.target.id!=='foto'||!e.target.files[0])return;
-  const r=new FileReader();r.onload=()=>{S.foto=r.result;pintar()};r.readAsDataURL(e.target.files[0]);
+  const r=new FileReader();r.onload=()=>{reducirFoto(r.result).then(f=>{S.foto=f;pintar()})};r.readAsDataURL(e.target.files[0]);
 });
 pintar();
 if(S.cfg.enlazado){cargarEstacion();refrescarAvisos()}else if(real())cargarEstacion();
